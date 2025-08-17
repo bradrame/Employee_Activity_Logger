@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Logger</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        textarea {
+            resize: vertical;
+        }
+        #login-modal-backdrop, #create-user-modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.6);
+        }
+        @media print {
+            body > * {
+                display: none;
+            }
+            body {
+                font-size: 10px;
+                line-height: 1;
+            }
+            #app-container, #printable-section {
+                display: block !important;
+            }
+            #app-container header, #log-submission-form, #print-btn-container, #date-filter-container {
+                display: none;
+            }
+            #print-header {
+                display: block !important;
+            }
+            .log-entry {
+                box-shadow: none;
+                border: 1px solid #ccc;
+            }
+            .log-entry .text-xs {
+                font-size: 9px;
+            }
+            .log-entry .action-buttons {
+                display: none;
+            }
+        }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="antialiased text-gray-800">
+    <div id="app-container" class="hidden p-4 sm:p-6 md:p-8 max-w-4xl mx-auto">
+        <header class="mb-6">
+            <h1 id="welcome-message" class="text-2xl font-bold text-gray-700"></h1>
+        </header>
+        <div id="log-submission-form" class="bg-white p-6 rounded-xl shadow-lg mb-6">
+            <h2 class="text-xl font-semibold mb-3">New Log Entry</h2>
+            <textarea id="log-message" rows="5" style="width: 100%" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="Type your log here..."></textarea>
+            <div class="mt-4 flex items-center space-x-4">
+                <button id="submit-log-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-5 rounded-lg shadow-md transition duration-200">Submit</button>
+                <button id="logout-btn" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-200">Log Out</button>
+            </div>
+        </div>
+        <div id="printable-section">
+            <div id="print-header" class="hidden mb-4">
+                <h2 class="text-xl font-semibold">Activity Log</h2>
+                <p id="print-date-range" class="text-sm text-gray-600"></p>
+            </div>
+            <div id="date-filter-container" class="bg-white p-4 rounded-lg shadow-sm mb-4 border border-gray-200">
+                <div class="flex flex-wrap items-center gap-4">
+                    <div class="flex items-center gap-2">
+                        <label for="start-date" class="text-sm font-medium text-gray-700">From:</label>
+                        <input type="date" id="start-date" class="px-3 py-1 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="end-date" class="text-sm font-medium text-gray-700">To:</label>
+                        <input type="date" id="end-date" class="px-3 py-1 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <button id="apply-filter-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-1 px-4 rounded-md text-sm transition duration-200">Apply Filter</button>
+                    <button id="reset-filter-btn" class="bg-gray-400 hover:bg-gray-500 text-white font-semibold py-1 px-4 rounded-md text-sm transition duration-200">Reset (2 Days)</button>
+                </div>
+            </div>
+            <div id="print-btn-container" class="flex justify-between items-center mb-4 border-b pb-2">
+                <h2 class="text-xl font-semibold">Activity Log</h2>
+                <button id="print-btn" class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-1 px-4 rounded-lg shadow-md text-sm transition duration-200">Print</button>
+            </div>
+            <div id="logs-container" class="space-y-4"></div>
+        </div>
+    </div>
+
+    <!-- Login Modal -->
+    <div id="login-modal" class="fixed inset-0 z-50 flex items-center justify-center">
+        <div id="login-modal-backdrop" class="absolute inset-0"></div>
+        <div class="bg-white rounded-xl shadow-2xl p-8 w-full max-w-sm z-10 mx-4">
+            <h2 class="text-2xl font-bold text-center mb-6">Employee Login</h2>
+            <form id="login-form">
+                <div class="mb-4">
+                    <label for="employee" class="block text-sm font-medium text-gray-700 mb-1">Employee</label>
+                    <input type="text" id="employee" name="employee" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="e.g., John">
+                </div>
+                <div class="mb-6">
+                    <label for="password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                    <input type="password" id="password" name="password" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="••••••••">
+                </div>
+                <p id="login-error" class="text-red-500 text-sm mb-4 text-center h-5"></p>
+                <button type="submit" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-200">Login</button>
+            </form>
+            <button id="create-user-btn" class="mt-4 w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-200">
+                Create New User
+            </button>
+        </div>
+    </div>
+
+    <!-- Create User Modal -->
+    <div id="create-user-modal" class="fixed inset-0 z-50 flex items-center justify-center hidden">
+        <div id="create-user-modal-backdrop" class="absolute inset-0 bg-black opacity-50"></div>
+        <div class="bg-white rounded-xl shadow-2xl p-8 w-full max-w-md z-10 mx-4">
+            <h2 class="text-2xl font-bold text-center mb-6">Create New Employee</h2>
+            <div>
+                <div class="mb-4">
+                    <label for="new-employee" class="block text-sm font-medium text-gray-700 mb-1">Employee Name</label>
+                    <input type="text" id="new-employee" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                </div>
+                <div class="mb-4">
+                    <label for="new-password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                    <input type="password" id="new-password" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                </div>
+                <div class="mb-4">
+                    <label for="new-initials" class="block text-sm font-medium text-gray-700 mb-1">Initials</label>
+                    <input type="text" id="new-initials" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" maxlength="3">
+                </div>
+                <div class="mb-6 flex items-center">
+                    <input type="text" id="approval-code" placeholder="Enter approval code" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                    <button id="approve-btn" disabled class="ml-2 bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed">Approve</button>
+                </div>
+                <p id="create-user-error" class="text-red-500 text-sm mb-4 text-center h-5"></p>
+                <p id="create-user-success" class="text-green-500 text-sm mb-4 text-center h-5"></p>
+                <div class="flex space-x-4">
+                    <button type="button" id="cancel-create-user" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-200">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const appContainer = document.getElementById('app-container');
+        const loginModal = document.getElementById('login-modal');
+        const createUserModal = document.getElementById('create-user-modal');
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+        const createUserError = document.getElementById('create-user-error');
+        const createUserSuccess = document.getElementById('create-user-success');
+        const welcomeMessage = document.getElementById('welcome-message');
+        const logoutBtn = document.getElementById('logout-btn');
+        const submitLogBtn = document.getElementById('submit-log-btn');
+        const logMessageTextarea = document.getElementById('log-message');
+        const logsContainer = document.getElementById('logs-container');
+        const printBtn = document.getElementById('print-btn');
+        const startDateInput = document.getElementById('start-date');
+        const endDateInput = document.getElementById('end-date');
+        const applyFilterBtn = document.getElementById('apply-filter-btn');
+        const resetFilterBtn = document.getElementById('reset-filter-btn');
+        const printDateRange = document.getElementById('print-date-range');
+        const createUserBtn = document.getElementById('create-user-btn');
+        const cancelCreateUser = document.getElementById('cancel-create-user');
+        const approvalCodeInput = document.getElementById('approval-code');
+        const approveBtn = document.getElementById('approve-btn');
+        const newEmployeeInput = document.getElementById('new-employee');
+        const newPasswordInput = document.getElementById('new-password');
+        const newInitialsInput = document.getElementById('new-initials');
+        let currentUserId = null;
+        let allLogs = [];
+        let dateFilterActive = false;
+
+        function formatDateForInput(date) {
+            return date.toISOString().split('T')[0];
+        }
+
+        function setDefaultDateRange() {
+            const today = new Date();
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            startDateInput.value = formatDateForInput(yesterday);
+            endDateInput.value = formatDateForInput(today);
+        }
+
+        function filterLogsByDateRange(logs, startDate, endDate) {
+            if (!startDate || !endDate) return logs;
+            const start = new Date(startDate + 'T00:00:00');
+            const end = new Date(endDate + 'T23:59:59');
+            return logs.filter(log => {
+                const logDate = new Date(log.timestamp);
+                return logDate >= start && logDate <= end;
+            });
+        }
+
+        function getLastTwoDaysLogs(logs) {
+            const today = new Date();
+            const twoDaysAgo = new Date(today);
+            twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+            twoDaysAgo.setHours(0, 0, 0, 0);
+            return logs.filter(log => {
+                const logDate = new Date(log.timestamp);
+                return logDate >= twoDaysAgo;
+            });
+        }
+
+        function updatePrintHeader() {
+            let startDate, endDate;
+            if (dateFilterActive && startDateInput.value && endDateInput.value) {
+                startDate = new Date(startDateInput.value + 'T00:00:00');
+                endDate = new Date(endDateInput.value + 'T00:00:00');
+            } else {
+                endDate = new Date();
+                startDate = new Date(endDate);
+                startDate.setDate(startDate.getDate() - 1);
+            }
+            const formatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
+            const now = new Date();
+            const timestr = now.toLocaleTimeString('en-US', {
+                hour: 'numeric',
+                minute: '2-digit',
+                hour12: true
+            }).toLowerCase();
+            timeStr = timestr.replace(/\s+([ap]m)$/, '$1');
+            printDateRange.textContent = `From ${startDate.toLocaleDateString('en-US', formatOptions)} to ${endDate.toLocaleDateString('en-US', formatOptions)} at ${timeStr}`;
+        }
+
+        async function fetchAndDisplayLogs() {
+            try {
+                const response = await fetch('/api/logs');
+                if (!response.ok) {
+                    if (response.status === 401) handleLogout();
+                    throw new Error('Failed to fetch logs');
+                }
+                const data = await response.json();
+                if (data.success) {
+                    currentUserId = data.current_user_id;
+                    allLogs = data.logs;
+                    displayFilteredLogs();
+                }
+            } catch (error) {
+                console.error('Error fetching logs:', error);
+            }
+        }
+
+        function displayFilteredLogs() {
+            let logsToDisplay;
+            if (dateFilterActive && startDateInput.value && endDateInput.value) {
+                logsToDisplay = filterLogsByDateRange(allLogs, startDateInput.value, endDateInput.value);
+            } else {
+                logsToDisplay = getLastTwoDaysLogs(allLogs);
+                dateFilterActive = false;
+            }
+            renderLogs(logsToDisplay);
+            updatePrintHeader();
+        }
+
+        function renderLogs(logs) {
+            logsContainer.innerHTML = '';
+            if (logs.length === 0) {
+                logsContainer.innerHTML = '<p class="text-gray-500">No logs found for the selected date range.</p>';
+                return;
+            }
+            logs.forEach(log => {
+                const isOwner = log.employee_id === currentUserId;
+                const logElement = document.createElement('div');
+                logElement.className = 'log-entry bg-white p-4 rounded-lg shadow-sm border border-gray-200 flex justify-between items-start';
+                logElement.dataset.logId = log.id;
+                const logDate = new Date(log.timestamp);
+                const dateStr = logDate.toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                });
+                const timeStr = logDate.toLocaleTimeString('en-US', {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true
+                }).toLowerCase();
+                logElement.innerHTML = `
+                    <div>
+                        <p class="text-gray-800 whitespace-pre-wrap">${escapeHTML(log.message)}</p>
+                        <p class="text-xs text-gray-500 mt-2">
+                            ${dateStr} ${timeStr} - ${log.Initials}
+                        </p>
+                    </div>
+                    ${isOwner ? `
+                    <div class="action-buttons flex flex-col space-y-2 ml-4">
+                        <button onclick="handleEdit(${log.id})" class="edit-btn text-xs bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-1 px-3 rounded transition">Edit</button>
+                        <button onclick="handleDelete(${log.id})" class="delete-btn text-xs bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-1 px-3 rounded transition">Delete</button>
+                    </div>` : ''}
+                `;
+                logsContainer.appendChild(logElement);
+            });
+        }
+
+        async function handleLogin(event) {
+            event.preventDefault();
+            const employee = document.getElementById('employee').value;
+            const password = document.getElementById('password').value;
+            loginError.textContent = '';
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ employee, password }),
+                });
+                const data = await response.json();
+                if (data.success) {
+                    welcomeMessage.textContent = `Welcome, ${data.employee}`;
+                    loginModal.classList.add('hidden');
+                    appContainer.classList.remove('hidden');
+                    setDefaultDateRange();
+                    await fetchAndDisplayLogs();
+                } else {
+                    loginError.textContent = data.message || 'Login failed.';
+                }
+            } catch (error) {
+                loginError.textContent = 'An error occurred. Please try again.';
+                console.error('Login error:', error);
+            }
+        }
+
+        async function handleLogout() {
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+            } catch (error) {
+                console.error('Error during logout:', error);
+            } finally {
+                logMessageTextarea.value = '';
+                loginForm.reset();
+                loginError.textContent = '';
+                appContainer.classList.add('hidden');
+                loginModal.classList.remove('hidden');
+                dateFilterActive = false;
+                allLogs = [];
+            }
+        }
+
+        async function handleSubmitLog() {
+            const message = logMessageTextarea.value.trim();
+            if (!message) {
+                alert('Log message cannot be empty.');
+                return;
+            }
+            try {
+                const response = await fetch('/api/logs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message }),
+                });
+                const data = await response.json();
+                if (data.success) {
+                    logMessageTextarea.value = '';
+                    await fetchAndDisplayLogs();
+                } else {
+                    alert('Failed to submit log: ' + data.message);
+                }
+            } catch (error) {
+                console.error('Error submitting log:', error);
+                alert('An error occurred while submitting the log.');
+            }
+        }
+
+        function applyDateFilter() {
+            if (!startDateInput.value || !endDateInput.value) {
+                alert('Please select both start and end dates.');
+                return;
+            }
+            if (new Date(startDateInput.value) > new Date(endDateInput.value)) {
+                alert('Start date cannot be after end date.');
+                return;
+            }
+            dateFilterActive = true;
+            displayFilteredLogs();
+        }
+
+        function resetDateFilter() {
+            dateFilterActive = false;
+            setDefaultDateRange();
+            displayFilteredLogs();
+        }
+
+        function handleEdit(logId) {
+            const logElement = document.querySelector(`[data-log-id='${logId}']`);
+            const contentDiv = logElement.querySelector('div:first-child');
+            const currentMessage = contentDiv.querySelector('p:first-child').textContent;
+            contentDiv.innerHTML = `
+                <textarea class="w-full p-2 border rounded-md text-sm">${escapeHTML(currentMessage)}</textarea>
+                <div class="mt-2 space-x-2">
+                    <button onclick="saveEdit(${logId})" class="text-xs bg-green-500 hover:bg-green-600 text-white font-semibold py-1 px-3 rounded transition">Save</button>
+                    <button onclick="cancelEdit()" class="text-xs bg-gray-400 hover:bg-gray-500 text-white font-semibold py-1 px-3 rounded transition">Cancel</button>
+                </div>
+            `;
+        }
+
+        async function saveEdit(logId) {
+            const logElement = document.querySelector(`[data-log-id='${logId}']`);
+            const textarea = logElement.querySelector('textarea');
+            const newMessage = textarea.value.trim();
+            if (!newMessage) {
+                alert("Message cannot be empty.");
+                return;
+            }
+            try {
+                const response = await fetch(`/api/logs/${logId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: newMessage }),
+                });
+                if (response.ok) {
+                    await fetchAndDisplayLogs();
+                } else {
+                    const data = await response.json();
+                    alert(`Error updating log: ${data.message}`);
+                }
+            } catch (error) {
+                console.error('Error saving edit:', error);
+                alert('An error occurred while saving the log.');
+            }
+        }
+
+        function cancelEdit() {
+             fetchAndDisplayLogs();
+        }
+
+        async function handleDelete(logId) {
+            if (!window.confirm('Are you sure you want to delete this log?')) {
+                return;
+            }
+            try {
+                const response = await fetch(`/api/logs/${logId}`, {
+                    method: 'DELETE',
+                });
+                if (response.ok) {
+                    await fetchAndDisplayLogs();
+                } else {
+                    const data = await response.json();
+                    alert(`Error deleting log: ${data.message}`);
+                }
+            } catch (error) {
+                console.error('Error deleting log:', error);
+                alert('An error occurred while deleting the log.');
+            }
+        }
+
+        function escapeHTML(str) {
+            const p = document.createElement('p');
+            p.appendChild(document.createTextNode(str));
+            return p.innerHTML;
+        }
+
+        createUserBtn.addEventListener('click', () => {
+            createUserModal.classList.remove('hidden');
+        });
+
+        cancelCreateUser.addEventListener('click', () => {
+            createUserModal.classList.add('hidden');
+            newEmployeeInput.value = '';
+            newPasswordInput.value = '';
+            newInitialsInput.value = '';
+            approvalCodeInput.value = '';
+            approveBtn.disabled = true;
+            createUserError.textContent = '';
+        });
+
+        approvalCodeInput.addEventListener('input', () => {
+            approveBtn.disabled = approvalCodeInput.value.trim() !== 'Category8';
+        });
+
+        approveBtn.addEventListener('click', async () => {
+            const newEmployee = newEmployeeInput.value.trim();
+            const newPassword = newPasswordInput.value.trim();
+            const newInitials = newInitialsInput.value.trim().toUpperCase();
+
+            if (!newEmployee || !newPassword || !newInitials) {
+                createUserError.textContent = 'All fields are required';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/users', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        employee: newEmployee,
+                        password: newPassword,
+                        initials: newInitials
+                    }),
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    createUserError.textContent = '';
+                    createUserSuccess.textContent = 'User created successfully!';
+                    setTimeout(() => {
+                        createUserModal.classList.add('hidden');
+                        newEmployeeInput.value = '';
+                        newPasswordInput.value = '';
+                        newInitialsInput.value = '';
+                        approvalCodeInput.value = '';
+                        approveBtn.disabled = true;
+                        createUserError.textContent = '';
+                        createUserSuccess.textContent = '';
+                    }, 1000);
+                } else {
+                    createUserError.textContent = data.message || 'Failed to create user';
+                }
+            } catch (error) {
+                console.error('Error creating user:', error);
+                createUserError.textContent = 'An error occurred. Please try again.';
+            }
+        });
+
+        loginForm.addEventListener('submit', handleLogin);
+        logoutBtn.addEventListener('click', handleLogout);
+        submitLogBtn.addEventListener('click', handleSubmitLog);
+        applyFilterBtn.addEventListener('click', applyDateFilter);
+        resetFilterBtn.addEventListener('click', resetDateFilter);
+        printBtn.addEventListener('click', () => {
+            updatePrintHeader();
+            window.print();
+        });
+    </script>
+</body>
+</html>
