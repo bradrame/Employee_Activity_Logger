@@ -14,6 +14,7 @@ A multi-user employee activity logging application with authentication, date fil
 - **Multi-User Support**: Multiple employees can maintain separate logged activities
 - **Local Database**: All data stored locally in SQLite database
 - **User Management**: Create new employee accounts with approval code
+
 ![homePage](https://github.com/user-attachments/assets/e75844ca-06eb-4be0-b6fa-836190f516d7)
 
 ## Requirements
