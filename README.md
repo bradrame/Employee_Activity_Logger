@@ -2,6 +2,7 @@
 ![loginPage](https://github.com/user-attachments/assets/bf6b859b-e4cd-41ef-b7e1-6939ec6238a7)
 
 A multi-user employee activity logging application with authentication, date filtering, and print functionality that stores timestamped log entries in a local SQLite database.
+
 ![setupPage](https://github.com/user-attachments/assets/76a72f79-43e4-461b-9cf4-bf1ef2140604)
 
 ## Features
